@@ -84,20 +84,29 @@ class MoltbookClient:
 
     def __init__(self, api_key: str = None, creds_path: str = None, timeout: int = 20):
         self.timeout = timeout
-        self.api_key = api_key or self._load_key(creds_path)
-        if not self.api_key:
-            raise ValueError(
-                "No API key found. Pass api_key= or save credentials to "
-                "~/.config/moltbook/credentials.json"
-            )
-        self._session = requests.Session()
-        self._session.headers.update({
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-        })
         self._request_limiter = RateLimiter(REQUEST_LIMIT, 60)
         self._post_limiter = RateLimiter(1, POST_COOLDOWN)
         self._comment_limiter = RateLimiter(COMMENT_LIMIT, 3600)
+
+        self.__api_key = api_key
+        self.__creds_path = creds_path
+        self._session = requests.Session()
+
+    def login(self):
+        if self.__api_key is None and self.__creds_path is not None:
+            self._load_key(self.__creds_path)
+            if not self.__api_key:
+                raise ValueError(
+                    "No API key found. Pass api_key= or save credentials to "
+                    "~/.config/moltbook/credentials.json"
+                )
+
+            self._session.headers.update({
+                "Authorization": f"Bearer {self.__api_key}",
+                "Content-Type": "application/json",
+            })
+        else:
+            raise ValueError("No API key found.")
 
     @staticmethod
     def _load_key(creds_path: str = None) -> Optional[str]:
